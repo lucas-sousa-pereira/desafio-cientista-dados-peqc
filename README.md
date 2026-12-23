@@ -1,206 +1,103 @@
-# Desafio Técnico - Cientista de Dados
+# Absenteísmo crônico no RMI (dbt + BigQuery)
 
-## Registro Municipal Integrado (RMI)
+Projeto dbt que transforma os dados educacionais do desafio e responde: **quais escolas têm mais alunos com frequência abaixo de 75%?**
 
----
+## Como reproduzir
 
-## Contexto
+Pré-requisitos: Python 3.10 a 3.12, Google Cloud CLI e um projeto no BigQuery (o Sandbox basta).
 
-O **Registro Municipal Integrado (RMI)** é o data warehouse estratégico da Prefeitura do Rio de Janeiro, que consolida dados de saúde, educação, assistência social e dezenas de outros sistemas municipais. A qualidade, confiabilidade e rastreabilidade desses dados são fundamentais para políticas públicas baseadas em evidências.
-
-Como Cientista de Dados, você liderará a modelagem analítica e a governança de dados que orientam decisões para milhões de cariocas. A **engenharia de analytics** — transformação, teste e documentação de dados — é a espinha dorsal da função.
-
-Este desafio avalia suas habilidades em **modelagem de dados com dbt**, estratégia de testes e qualidade, SQL analítico e documentação técnica, usando dados educacionais anonimizados que simulam o contexto real do RMI.
-
----
-
-## Instruções
-
-1. Faça um fork do repositório do desafio para colocar a sua solução
-2. Organize o projeto seguindo as boas práticas de dbt descritas abaixo
-3. Inclua **README.md** explicando abordagem, decisões de arquitetura e como reproduzir
-4. **Entrega**: Siga as instruções de entrega enviadas por email
-
----
-
-## Dados
-
-Os dados deste desafio representam registros educacionais da rede municipal, **anonimizados e aleatorizados** para fins de avaliação. Eles foram disponibilizados como arquivos Parquet em um bucket do Google Cloud Storage (GCS).
-
-### Tabelas Disponíveis
-
-| Arquivo (GCS) | Descrição | Granularidade |
-|----------------|-----------|---------------|
-| `aluno.parquet` | Cadastro de alunos (IDs anonimizados, faixa etária, bairro anonimizado) | 1 linha por aluno |
-| `escola.parquet` | Cadastro de unidades escolares (IDs anonimizados, tipo, região) | 1 linha por escola |
-| `turma.parquet` | Informações de turmas (série, turno, ano letivo) | 1 linha por turma |
-| `frequencia.parquet` | Registros de frequência escolar | 1 linha por aluno/dia |
-| `avaliacao.parquet` | Notas e avaliações por bimestre | 1 linha por aluno/disciplina/bimestre |
-
-### Tabela Auxiliar Pública
-
-| Tabela (BigQuery) | Descrição |
-|--------------------|-----------|
-| `datario.dados_mestres.bairro` | Cadastro de bairros do Rio de Janeiro |
-
-### Acesso aos dados
-
-Os arquivos Parquet estão disponíveis no bucket GCS:
-
-```
-https://console.cloud.google.com/storage/browser/case_vagas/rmi
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+export GCP_PROJECT_ID=seu-projeto
+gcloud auth login
+gcloud auth application-default login
+bash scripts/carregar_raw.sh
+dbt deps
+dbt build
+dbt source freshness
 ```
 
-Alternativamente, os arquivos podem ser carregados diretamente em um dataset BigQuery pessoal para uso com dbt-bigquery (veja instruções no FAQ).
+Resultado esperado do `dbt build`: 45 PASS, 4 WARN, 0 ERROR. Os avisos são anomalias conhecidas da fonte.
 
-**⚠️ IMPORTANTE sobre os dados:**
+## Lineage
 
-- Os dados foram **anonimizados**: todos os identificadores pessoais (nomes, CPFs, endereços) foram removidos e substituídos por IDs sintéticos
-- Os valores numéricos foram **aleatorizados** (com preservação de distribuições e relações entre tabelas)
-- **Não tente reidentificar** registros ou cruzar com fontes externas
-- Os dados servem para avaliar sua capacidade técnica de modelagem, não para gerar insights reais sobre a rede educacional
-
----
-
-## Parte 1: Projeto dbt e Modelagem
-
-**Construa um projeto dbt do zero** (`dbt-core` + adapter de sua escolha) que transforme os dados brutos em camadas analíticas.
-
-### 1. Configuração e Estrutura do Projeto
-
-Configure o projeto dbt com sources apontando para os dados disponibilizados. Organize os models seguindo a convenção de camadas staging → intermediate → marts.
-
-**Entregue**: Projeto dbt funcional (`dbt run` executa sem erros), com `dbt_project.yml` configurado, sources definidas e estrutura de diretórios organizada.
-
-### 2. Camada de Staging
-
-Crie models de staging para **pelo menos 4 tabelas** fonte. Aplique limpeza, padronização de nomes, tipagem, tratamento de nulos e filtros básicos de qualidade.
-
-**Entregue**: Models de staging com naming convention consistente, lógica de limpeza documentada e `schema.yml` com descrições das sources e colunas.
-
-### 3. Camada Intermediate
-
-Crie **pelo menos 1 model intermediate** que combine dados de múltiplas fontes. Por exemplo: um modelo que una alunos + matrículas + frequência para calcular métricas de presença por aluno/período.
-
-**Entregue**: Model(s) intermediate com lógica de join documentada (premissas, tipo de join, tratamento de registros órfãos) e justificativa das decisões de modelagem.
-
-### 4. Camada de Marts
-
-Construa **pelo menos 1 mart** orientado a responder uma pergunta analítica relevante para gestores públicos. Sugestões (ou proponha a sua):
-
-- **Absenteísmo crônico por região:** Quais escolas/regiões têm maior taxa de alunos com frequência abaixo de 75%?
-- **Desempenho por perfil de turma:** Como a composição das turmas (tamanho, série, turno) se correlaciona com desempenho nas avaliações?
-
-**Entregue**: Mart(s) materializados como table ou incremental, com `schema.yml` contendo descrições, e uma breve análise dos resultados (pode ser no README ou em um notebook auxiliar).
-
----
-
-## Parte 2: Testes e Qualidade de Dados
-
-**Esta é a parte mais importante do desafio.** A confiabilidade dos dados do RMI depende de uma estratégia sólida de testes.
-
-### 5. Testes Genéricos
-
-Aplique testes built-in do dbt (`unique`, `not_null`, `accepted_values`, `relationships`) nos models de staging e marts. A cobertura deve ser intencional — não basta testar tudo mecanicamente, queremos ver critério na escolha do que testar e por quê.
-
-**Entregue**: Testes configurados nos `schema.yml`, todos passando com `dbt test`. Documente brevemente por que cada teste é relevante (pode ser em comentários no YAML ou no README).
-
-### 6. Testes de Regra de Negócio
-
-Crie **pelo menos 2 testes singular ou customizados** que validem regras de negócio educacionais. Exemplos:
-
-- "Nenhum registro de frequência deve ter data anterior à data de matrícula do aluno naquela turma"
-- "Todo aluno com movimentação de tipo 'abandono' deve ter sua última frequência registrada antes da data da movimentação"
-- "A soma de presença + ausência por aluno/dia não deve ultrapassar a carga horária da turma"
-
-**Entregue**: Testes implementados (em `tests/` ou como macros), passando com `dbt test`, com documentação explicando a regra validada e por que ela importa.
-
----
-
-## Parte 3: Documentação e Análise
-
-### 8. Documentação do Projeto
-
-Produza documentação que permita a um novo membro do time entender e dar manutenção ao projeto.
-
-**Entregue**: README.md com instruções de setup e execução, diagrama ou descrição do lineage (staging → intermediate → marts), decisões de arquitetura (materializations, naming conventions, estratégia de testes), trade-offs identificados e o que faria diferente com mais tempo.
-
-### 9. Análise Exploratória (opcional, diferencial)
-
-Elabore um notebook Python complementar com uma análise exploratória dos dados que justifique suas escolhas de modelagem.
-
-**Entregue**: Notebook documentado mostrando padrões encontrados nos dados, anomalias ou problemas de qualidade identificados, e como isso influenciou suas decisões no dbt.
-
----
-
-## Avaliação
-
-Você será avaliado em cada uma das categorias abaixo:
-
-- **Modelagem e arquitetura dbt**
-- **Estratégia de testes e qualidade**
-- **SQL e lógica analítica**
-- **Documentação e comunicação**
-
-Os melhores candidatos serão chamados para a etapa de entrevistas.
-
-**Dica**: profundidade importa mais que completude. Melhor ter menos models com testes excelentes e documentação clara do que muitos models superficiais.
-
-### Diferenciais
-
-- Uso de dbt packages (`dbt_utils`, `dbt_expectations`, `codegen`)
-- Configuração de `freshness` nas sources
-- Uso de tags, hooks ou exposures
-- Testes de data contracts
-- Análise exploratória complementar (Parte 3, questão 9)
-- Configuração de CI com `dbt build` em GitHub Actions
-
----
-
-## Estrutura Sugerida do Repositório
-
-```
-desafio-rmi-ds/
-├── README.md
-├── dbt_project.yml
-├── packages.yml              # (se usar dbt packages)
-├── models/
-│   ├── staging/
-│   │   ├── stg_educacao__aluno.sql
-│   │   ├── stg_educacao__escola.sql
-│   │   ├── ...
-│   │   └── schema.yml
-│   ├── intermediate/
-│   │   ├── int_educacao__aluno_frequencia.sql
-│   │   └── schema.yml
-│   └── marts/
-│       ├── mart_educacao__absenteismo.sql
-│       └── schema.yml
-├── tests/                    # Testes singular
-├── macros/                   # Macros customizadas
-├── seeds/                    # Dados auxiliares (se aplicável)
-├── notebooks/                # (opcional) Análise exploratória
-│   └── eda.ipynb
-├── data/                     # Parquets baixados (não commitar)
-│   └── .gitkeep
-└── requirements.txt
+```mermaid
+flowchart LR
+  aluno[raw.aluno] --> sa[stg aluno]
+  freq[raw.frequencia] --> sf[stg frequencia]
+  aval[raw.avaliacao] --> sv[stg avaliacao]
+  esc[raw.escola] --> se[stg escola]
+  turma[raw.turma] --> st[stg turma]
+  sa --> int[int aluno_frequencia]
+  sf --> int
+  sv --> int
+  int --> mart[mart absenteismo]
+  se --> mart
+  st -.testes.-> t[vínculo aluno-turma]
 ```
 
----
+## O que os dados mostraram e o que foi decidido
 
-## FAQ
+| Achado | Decisão | Teste |
+|---|---|---|
+| `frequencia.frequencia` vai de 97,33 a 100 | Usar `avaliacao.frequencia` (0 a 100) no indicador | faixa 0 a 100 |
+| Só 11 de 105.934 pares aluno-turma da frequência batem com o cadastro | Join por `id_aluno`, nunca por turma | `assert_frequencia_na_turma_do_aluno` (warn) |
+| 6.952 de 75.923 pares da avaliação sem vínculo | Manter e sinalizar | `assert_avaliacao_na_turma_do_aluno` (warn) |
+| 1.483 e 3 linhas idênticas (frequência e avaliação) | `distinct` no staging | unicidade da chave |
+| 1.093 e 31 chaves com valores conflitantes | Não escolher um valor no staging; média por bimestre no intermediate | warn, com limite de erro se piorar |
+| `turma` é um vínculo aluno-turma, sem série ou turno | Não analisar perfil de turma | `unique` em `id_aluno` |
+| Nota de inglês 100% nula | Manter a coluna e documentar | nenhum |
+| `id_aluno` é binário e `bimestre` é texto, diferente do `schema.yml` do bucket | Converter no staging | `not_null`, `accepted_values` |
+| Bairro anonimizado por hash | Sem join com `datario.dados_mestres.bairro` | não se aplica |
 
-**1. Preciso usar BigQuery como warehouse?**
-Sim, BigQuery é o warehouse do projeto. Os Parquets são carregados via `bq load` para dataset raw do BigQuery Sandbox. O importante é que o projeto dbt funcione end-to-end.
+A fórmula de frequência descrita no `schema.yml` do bucket não é compatível com os valores observados. A coluna não foi "corrigida", pois não há como confirmar a escala.
 
-**4. Os dados estão anonimizados — posso confiar nas relações entre tabelas?**
-Sim. As chaves de relacionamento (IDs de aluno, escola, turma) foram preservadas consistentemente entre as tabelas. As distribuições estatísticas foram mantidas, mas os valores individuais foram aleatorizados.
+## Regra de negócio
 
-**5. Preciso fazer todas as partes?**
-Sim, exceto a Parte 3 questão 9 (análise exploratória), que é opcional. Mas profundidade importa mais que completude — melhor fazer menos com excelência.
+Um aluno tem absenteísmo crônico se a média dos seus bimestres é **menor que 75%** (variável `limite_frequencia`). Sem dado, o indicador é nulo, e não falso. A taxa usa só alunos com dado, e `pct_cobertura` mostra quanto da escola ela representa.
 
-**6. Posso usar dbt packages?**
-Sim, e é um diferencial! Sugestões: `dbt_utils`, `dbt_expectations`, `codegen`.
+A escola do aluno é a do registro de frequência mais recente, pois é a única tabela que liga aluno e escola. Cerca de 3,5 mil alunos aparecem em mais de uma.
 
+## Estratégia de testes
 
-Boa sorte! 🚀
+- **Chaves** (`unique`, `not_null`): garantem a granularidade de cada modelo e evitam duplicação nos joins.
+- **Integridade** (`relationships`): aluno e escola das tabelas de fatos precisam existir no cadastro.
+- **Domínios** (`accepted_values`, `accepted_range`): detectam mudança de codificação ou de escala.
+- **Regras de negócio**: períodos sem sobreposição, aluno na turma certa e cobertura mínima de 65% (observado: 70,8%; abaixo disso a taxa deixa de representar a rede).
+- **Reconciliação**: a soma de alunos no mart é igual ao cadastro.
+- **Unit test**: fixa o limite (74,9 é crônico, 75 não), o aluno sem dado, a média por bimestre e a escola mais recente.
+
+`error` indica que o mart não é confiável. `warn` indica anomalia da fonte que foi tratada ou documentada.
+
+## Resultados
+
+- 97.044 alunos, 68.735 com frequência (70,8%).
+- 7.161 com absenteísmo crônico (10,4%).
+- Entre as 422 escolas com 30 ou mais alunos com dado, a taxa mediana é 10,5% (mínimo 1,6%, máximo 19,4%).
+
+| Faixa etária | Cobertura | Taxa |
+|---|---|---|
+| 0-5 | 44,3% | 50,2% |
+| 6-10 | 33,4% | 21,9% |
+| 11-14 | 44,2% | 17,4% |
+| 15-17 | 94,6% | 3,3% |
+| 18+ | 65,7% | 22,8% |
+
+**Leitura:** a composição etária pesa muito na taxa de cada escola, e a cobertura também muda por idade. Um ranking direto entre escolas não deve ser usado para decisão sem comparar faixas equivalentes. Para 0 a 5 anos, o limite de 75% é questionável: a LDB fixa 60% de frequência mínima na pré-escola.
+
+Os dados são anonimizados e aleatorizados. Os números demonstram o método, não descrevem a rede real.
+
+## Decisões de arquitetura
+
+- **Camadas:** staging apenas limpa e tipa; intermediate concentra joins e regra; mart agrega.
+- **Materialização:** views em staging e intermediate, table no mart. Sem incremental, pois os dados são estáticos e o Sandbox não permite DML.
+- **Sem particionamento:** o Sandbox expira partições antigas, e as datas são do ano 2000.
+- **Nomes:** `stg_educacao__`, `int_educacao__`, `mart_educacao__`; colunas com prefixos `id_`, `pct_`, `nota_`.
+- **Freshness:** mede a data da carga, para avisar antes da expiração de 60 dias.
+
+## Trade-offs e próximos passos
+
+- A média simples dos bimestres não pondera dias letivos, que a fonte de avaliação não traz.
+- A atribuição de uma única escola simplifica transferências.
+- Com mais tempo: confirmar a escala de frequência e a divergência de turmas com o dono do dado, separar o mart por faixa etária e adotar limite por etapa de ensino.
