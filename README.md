@@ -11,6 +11,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export GCP_PROJECT_ID=seu-projeto
 gcloud auth login
+gcloud config set project "$GCP_PROJECT_ID"
 gcloud auth application-default login
 bash scripts/carregar_raw.sh
 dbt deps
@@ -18,7 +19,7 @@ dbt build
 dbt source freshness
 ```
 
-Resultado esperado do `dbt build`: 45 PASS, 4 WARN, 0 ERROR. Os avisos são anomalias conhecidas da fonte.
+Resultado esperado do `dbt build`: 46 PASS, 4 WARN, 0 ERROR. Os avisos são anomalias conhecidas da fonte.
 
 ## Lineage
 
@@ -50,8 +51,9 @@ flowchart LR
 | Nota de inglês 100% nula | Manter a coluna e documentar | nenhum |
 | `id_aluno` é binário e `bimestre` é texto, diferente do `schema.yml` do bucket | Converter no staging | `not_null`, `accepted_values` |
 | Bairro anonimizado por hash | Sem join com `datario.dados_mestres.bairro` | não se aplica |
+| Não há tabelas de matrícula, movimentação ou carga horária | Regras de negócio baseadas só nos dados disponíveis | não se aplica |
 
-A fórmula de frequência descrita no `schema.yml` do bucket não é compatível com os valores observados. A coluna não foi "corrigida", pois não há como confirmar a escala.
+A fórmula do `schema.yml` do bucket, `100 - (faltas / dias letivos)`, não produz um percentual. A coluna não foi "corrigida", pois não há como confirmar a escala.
 
 ## Regra de negócio
 
@@ -71,6 +73,8 @@ A escola do aluno é a do registro de frequência mais recente, pois é a única
 `error` indica que o mart não é confiável. `warn` indica anomalia da fonte que foi tratada ou documentada.
 
 ## Resultados
+
+Consultas em `analyses/`, executadas com `dbt show --select <nome>` após o `dbt build`.
 
 - 97.044 alunos, 68.735 com frequência (70,8%).
 - 7.161 com absenteísmo crônico (10,4%).
