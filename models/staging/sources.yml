@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: rmi_raw
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    description: Parquets do desafio carregados sem transformação.
+    tables:
+      - name: aluno
+        description: Cadastro de alunos. 1 linha por aluno.
+        columns:
+          - {name: id_aluno, description: "Identificador do aluno (binário)."}
+          - {name: id_turma, description: "Turma do aluno (hash)."}
+          - {name: faixa_etaria, description: "Faixa etária agrupada."}
+          - {name: bairro, description: "Hash do bairro de residência."}
+      - name: escola
+        description: Cadastro de escolas. 1 linha por escola.
+        columns:
+          - {name: id_escola, description: "Identificador da escola (hash)."}
+          - {name: bairro, description: "Hash do bairro da escola."}
+      - name: turma
+        description: Vínculo aluno-turma no ano letivo. 1 linha por aluno.
+        columns:
+          - {name: ano, description: "Ano letivo anonimizado (2000)."}
+          - {name: id_turma, description: "Identificador da turma (hash)."}
+          - {name: id_aluno, description: "Identificador do aluno (binário)."}
+      - name: frequencia
+        description: Frequência por aluno, turma, período e disciplina.
+        columns:
+          - {name: id_escola, description: "Identificador da escola (hash)."}
+          - {name: id_aluno, description: "Identificador do aluno (binário)."}
+          - {name: id_turma, description: "Turma do registro. Diverge do cadastro."}
+          - {name: data_inicio, description: "Início do período (texto)."}
+          - {name: data_fim, description: "Fim do período (texto)."}
+          - {name: disciplina, description: "Código da disciplina."}
+          - {name: frequencia, description: "Percentual de frequência. Escala suspeita."}
+      - name: avaliacao
+        description: Notas e frequência por aluno, turma e bimestre.
+        columns:
+          - {name: id_aluno, description: "Identificador do aluno (binário)."}
+          - {name: id_turma, description: "Turma avaliada (hash)."}
+          - {name: frequencia, description: "Percentual de frequência no bimestre."}
+          - {name: bimestre, description: "Bimestre de 1 a 4 (texto)."}
+          - {name: disciplina_1, description: "Nota de Português."}
+          - {name: disciplina_2, description: "Nota de Ciências."}
+          - {name: disciplina_3, description: "Nota de Inglês. Totalmente nula."}
+          - {name: disciplina_4, description: "Nota de Matemática."}
