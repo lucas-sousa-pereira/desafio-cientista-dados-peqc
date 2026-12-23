@@ -1,0 +1,9 @@
+.venv/
+target/
+logs/
+dbt_packages/
+.user.yml
+data/*.parquet
+data/schema.yml
+__pycache__/
+perfil.txt
