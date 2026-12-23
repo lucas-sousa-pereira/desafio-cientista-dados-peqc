@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: mart_educacao__absenteismo
+    description: Absenteísmo crônico por escola.
+    columns:
+      - name: id_escola
+        description: Identificador da escola.
+        data_tests: [unique, not_null]
+      - name: id_bairro
+        description: Hash do bairro da escola.
+      - name: total_alunos
+        description: Alunos atribuídos à escola.
+      - name: alunos_com_frequencia
+        description: Alunos com frequência informada.
+      - name: alunos_cronicos
+        description: Alunos abaixo do limite.
+      - name: pct_cobertura
+        description: Fração de alunos com dado. Ler junto com a taxa.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: taxa_absenteismo_cronico
+        description: Crônicos sobre alunos com frequência.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
