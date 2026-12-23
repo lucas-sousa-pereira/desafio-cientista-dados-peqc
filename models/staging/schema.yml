@@ -1,0 +1,151 @@
+version: 2
+
+models:
+  - name: stg_educacao__aluno
+    description: 1 linha por aluno.
+    columns:
+      - name: id_aluno
+        description: Identificador do aluno (hexadecimal).
+        data_tests: [unique, not_null]
+      - name: id_turma
+        description: Turma do aluno no cadastro.
+        data_tests: [not_null]
+      - name: faixa_etaria
+        description: Faixa etária agrupada.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["0-5", "6-10", "11-14", "15-17", "18+"]
+      - name: id_bairro
+        description: Hash do bairro de residência. Nulo em poucos casos, por isso sem not_null.
+
+  - name: stg_educacao__escola
+    description: 1 linha por escola.
+    columns:
+      - name: id_escola
+        description: Identificador da escola.
+        data_tests: [unique, not_null]
+      - name: id_bairro
+        description: Hash do bairro da escola.
+        data_tests: [not_null]
+
+  - name: stg_educacao__turma
+    description: Vínculo aluno-turma, 1 linha por aluno.
+    columns:
+      - name: id_aluno
+        description: Identificador do aluno.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_educacao__aluno')
+                field: id_aluno
+      - name: id_turma
+        description: Identificador da turma.
+        data_tests: [not_null]
+      - name: ano_letivo
+        description: Ano anonimizado.
+
+  - name: stg_educacao__frequencia
+    description: Frequência por aluno, turma, período e disciplina.
+    data_tests:
+      # Conflito conhecido (1.093 chaves). Falha se piorar.
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [id_aluno, id_turma, data_inicio, disciplina]
+          config:
+            severity: error
+            warn_if: ">0"
+            error_if: ">1100"
+    columns:
+      - name: id_escola
+        description: Escola do registro. Única ligação entre aluno e escola.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_educacao__escola')
+                field: id_escola
+      - name: id_aluno
+        description: Identificador do aluno.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_educacao__aluno')
+                field: id_aluno
+      - name: id_turma
+        description: Turma do registro. Diverge do cadastro; não usar em joins.
+      - name: data_inicio
+        description: Início do período.
+        data_tests: [not_null]
+      - name: data_fim
+        description: Fim do período.
+        data_tests: [not_null]
+      - name: disciplina
+        description: Código da disciplina.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [disciplina_1, disciplina_2, disciplina_3, disciplina_4]
+      - name: pct_frequencia
+        description: Percentual informado na fonte. Escala suspeita, não usado no mart.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+
+  - name: stg_educacao__avaliacao
+    description: Notas e frequência por aluno, turma e bimestre.
+    data_tests:
+      # Conflito conhecido (31 chaves), tratado por média no intermediate.
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [id_aluno, id_turma, bimestre]
+          config:
+            severity: error
+            warn_if: ">0"
+            error_if: ">31"
+    columns:
+      - name: id_aluno
+        description: Identificador do aluno.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_educacao__aluno')
+                field: id_aluno
+      - name: id_turma
+        description: Turma avaliada.
+      - name: bimestre
+        description: Bimestre de 1 a 4.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: pct_frequencia
+        description: Frequência geral no bimestre. Base do absenteísmo.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 100
+      - name: nota_portugues
+        description: Nota de 0 a 10.
+        data_tests: &nota
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 10
+      - name: nota_ciencias
+        description: Nota de 0 a 10.
+        data_tests: *nota
+      - name: nota_ingles
+        description: Totalmente nula na fonte.
+      - name: nota_matematica
+        description: Nota de 0 a 10.
+        data_tests: *nota
