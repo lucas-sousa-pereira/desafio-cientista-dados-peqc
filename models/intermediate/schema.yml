@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: int_educacao__aluno_frequencia
+    description: >
+      1 linha por aluno. Parte do cadastro (left join) para não perder alunos.
+      Left joins por id_aluno, pois id_turma diverge entre as fontes.
+      Escola é a do registro de frequência mais recente (desempate por volume
+      de registros e id). Aluno sem avaliação permanece, com indicador nulo.
+    columns:
+      - name: id_aluno
+        description: Identificador do aluno.
+        data_tests: [unique, not_null]
+      - name: faixa_etaria
+        description: Faixa etária do cadastro.
+      - name: qtd_escolas
+        description: Escolas distintas nos registros de frequência do aluno.
+      - name: bimestres_com_frequencia
+        description: Bimestres com frequência informada.
+      - name: id_escola
+        description: Escola atribuída.
+        data_tests: [not_null]
+      - name: pct_frequencia_media
+        description: Média dos bimestres. Nula sem dado.
+      - name: is_absenteismo_cronico
+        description: Verdadeiro se a média é menor que o limite. Nulo sem dado.
+
+unit_tests:
+  - name: regra_absenteismo_cronico
+    description: Limite de 75%, aluno sem dado, média por bimestre e escola mais recente.
+    model: int_educacao__aluno_frequencia
+    given:
+      - input: ref('stg_educacao__aluno')
+        rows:
+          - {id_aluno: abaixo}
+          - {id_aluno: limite}
+          - {id_aluno: sem_dado}
+          - {id_aluno: repetido}
+      - input: ref('stg_educacao__frequencia')
+        rows:
+          - {id_aluno: repetido, id_escola: 1, data_fim: "2000-03-31"}
+          - {id_aluno: repetido, id_escola: 2, data_fim: "2000-06-30"}
+      - input: ref('stg_educacao__avaliacao')
+        rows:
+          - {id_aluno: abaixo, bimestre: 1, pct_frequencia: 74.9}
+          - {id_aluno: limite, bimestre: 1, pct_frequencia: 75}
+          - {id_aluno: repetido, bimestre: 1, pct_frequencia: 60}
+          - {id_aluno: repetido, bimestre: 1, pct_frequencia: 80}
+          - {id_aluno: repetido, bimestre: 2, pct_frequencia: 80}
+    expect:
+      rows:
+        - {id_aluno: abaixo, is_absenteismo_cronico: true, id_escola: null}
+        - {id_aluno: limite, is_absenteismo_cronico: false, id_escola: null}
+        - {id_aluno: sem_dado, is_absenteismo_cronico: null, id_escola: null}
+        - {id_aluno: repetido, is_absenteismo_cronico: false, id_escola: 2}
