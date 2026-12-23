@@ -4,6 +4,11 @@ sources:
   - name: rmi_raw
     database: "{{ env_var('GCP_PROJECT_ID') }}"
     description: Parquets do desafio carregados sem transformação.
+    # Mede a data da carga (metadado do BigQuery), não a do evento.
+    config:
+      freshness:
+        warn_after: {count: 45, period: day}
+        error_after: {count: 59, period: day}
     tables:
       - name: aluno
         description: Cadastro de alunos. 1 linha por aluno.
