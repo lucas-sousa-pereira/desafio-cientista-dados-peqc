@@ -92,6 +92,16 @@ Consultas em `analyses/`, executadas com `dbt show --select <nome>` após o `dbt
 
 Os dados são anonimizados e aleatorizados. Os números demonstram o método, não descrevem a rede real.
 
+Escolas com maior taxa (30 ou mais alunos com dado):
+
+| Escola (id) | Alunos com dado | Cobertura | Taxa |
+|---|---|---|---|
+| 8280232226162554380 | 36 | 69% | 19,4% |
+| 4707348728582721378 | 57 | 70% | 19,3% |
+| 4039422856044025279 | 68 | 78% | 19,1% |
+| 565600966753737879 | 33 | 70% | 18,2% |
+| 6755985956836092917 | 59 | 70% | 16,9% |
+
 ## Decisões de arquitetura
 
 - **Camadas:** staging apenas limpa e tipa; intermediate concentra joins e regra; mart agrega.
