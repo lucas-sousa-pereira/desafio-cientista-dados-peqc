@@ -53,7 +53,7 @@ flowchart LR
 | Bairro anonimizado por hash | Sem join com `datario.dados_mestres.bairro` | não se aplica |
 | Não há tabelas de matrícula, movimentação ou carga horária | Regras de negócio baseadas só nos dados disponíveis | não se aplica |
 
-A fórmula do `schema.yml` do bucket, `100 - (faltas / dias letivos)`, não produz um percentual. A coluna não foi "corrigida", pois não há como confirmar a escala.
+A fórmula do `schema.yml` do bucket, `100 - (faltas / dias letivos)`, não produz um percentual, provavelmente por faltar o fator 100. Reconstruir com esse fator é plausível (só 0,07% das linhas ficariam negativas), mas resulta em 2,9% de absenteísmo crônico, contra 10,4% pela avaliação, e a correlação entre as duas fontes por aluno é próxima de zero. Usei a avaliação por já vir em percentual, sem depender de uma correção não confirmada. **O resultado muda muito conforme a fonte**, e isso precisa ser resolvido com o dono do dado antes de qualquer decisão (`analyses/sensibilidade_fonte_frequencia.sql`).
 
 ## Regra de negócio
 
