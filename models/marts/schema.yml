@@ -6,7 +6,13 @@ models:
     columns:
       - name: id_escola
         description: Identificador da escola.
-        data_tests: [unique, not_null]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_educacao__escola')
+                field: id_escola
       - name: id_bairro
         description: Hash do bairro da escola.
       - name: total_alunos
